@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { state } from './state.js';
 import { getBalloons, removeBalloon, maintainBalloons } from './balloon.js';
+import { triggerRecoil } from './gun.js';
 
 const raycaster = new THREE.Raycaster();
 const center = new THREE.Vector2(0, 0);
@@ -116,6 +117,7 @@ export function fire(camera) {
 
   playGunshot();
   triggerMuzzleFlash();
+  triggerRecoil();
 
   raycaster.setFromCamera(center, camera);
   const targets = getBalloons();

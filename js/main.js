@@ -4,7 +4,7 @@ import { state } from './state.js';
 import { activateTheme, updateScene } from './scene.js';
 import { preloadModels } from './models.js';
 import { initControls, updateControls } from './controls.js';
-import { attachWeapon } from './gun.js';
+import { attachWeapon, updateWeapon } from './gun.js';
 import { updateBalloons } from './balloon.js';
 import { initShooting, updateEffects } from './shooting.js';
 import { initDustParticles, updateDustParticles } from './particles.js';
@@ -59,6 +59,7 @@ function animate() {
   const dt = Math.min(state.clock.getDelta(), 0.1);
   const elapsed = state.clock.elapsedTime;
   updateControls(dt);
+  updateWeapon(dt, elapsed);
   updateBalloons(elapsed);
   updateDustParticles(dt);
   updateEffects(dt);

@@ -101,6 +101,7 @@ function onButtonClick() {
 function startGame(mode) {
   state.score = 0;
   state.mode = mode;
+  state.realMode = mode === 'real';
   state.running = true;
   phase = 'playing';
 
@@ -117,6 +118,12 @@ function startGame(mode) {
     modeEl.textContent = `${sceneLabel} · 挑战模式`;
     modeEl.style.color = '#ff6b35';
     timerEl.textContent = CHALLENGE_DURATION.toFixed(1);
+    timerEl.classList.remove('danger');
+  } else if (mode === 'real') {
+    state.lastHitTime = performance.now();
+    modeEl.textContent = `${sceneLabel} · 真实模式`;
+    modeEl.style.color = '#7ee081';
+    timerEl.textContent = TRAINING_HIT_TIMER.toFixed(1);
     timerEl.classList.remove('danger');
   } else {
     state.lastHitTime = performance.now();
@@ -160,6 +167,8 @@ function gameOver() {
   if (state.mode === 'challenge') {
     leaderboard.addScore(state.score);
     showOverlay('挑战结束', `最终得分 ${state.score}`, '返回大厅');
+  } else if (state.mode === 'real') {
+    showOverlay('真实模式结束', `最终得分 ${state.score}`, '返回大厅');
   } else {
     showOverlay('训练结束', `最终得分 ${state.score}`, '返回大厅');
   }

@@ -73,6 +73,12 @@ function onLockChange() {
   isLocked = (document.pointerLockElement === document.body);
 }
 
+// 后坐力踢枪：真实模式下让准心被抬起，玩家需要自己压枪
+export function addRecoilKick(pitchDelta, yawDelta) {
+  pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, pitch + pitchDelta));
+  yaw += yawDelta;
+}
+
 // 每帧更新：相机姿态 + 平移（仅游戏中且锁定时移动）
 export function updateControls(dt) {
   // 始终更新朝向，便于开始遮罩外的预览也跟随鼠标
