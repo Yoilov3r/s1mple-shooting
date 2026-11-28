@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { state } from './state.js';
 import { getBalloons, removeBalloon, maintainBalloons } from './balloon.js';
-import { triggerRecoil } from './gun.js';
+import { triggerRecoil, getMuzzle, isAuto, getFireInterval } from './gun.js';
 
 const raycaster = new THREE.Raycaster();
 const center = new THREE.Vector2(0, 0);
@@ -11,6 +11,11 @@ const particles = [];
 let muzzleFlash = null;
 let muzzleTimer = 0;
 const MUZZLE_DURATION = 0.08;
+
+// 全自动开火
+let firing = false;
+let autoTimer = 0;
+let shootCamera = null;
 
 // === 音效系统 ===
 let audioCtx = null;
@@ -101,6 +106,7 @@ function createMuzzleFlash(camera) {
 
 export function initShooting(camera) {
   muzzleFlash = createMuzzleFlash(camera);
+  shootCamera = camera;
 
   document.addEventListener('mousedown', e => {
     if (e.button !== 0) return;
@@ -108,7 +114,31 @@ export function initShooting(camera) {
     if (!audioCtx) initAudio();
     if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
     fire(camera);
+    firing = true;
+    autoTimer = getFireInterval();
   });
+
+  document.addEventListener('mouseup', e => {
+    if (e.button === 0) firing = false;
+  });
+}
+
+// 全自动：按住左键时按射速连续开火
+export function updateAutoFire(dt) {
+  if (!firing) return;
+  if (!isAuto()) { firing = false; return; }
+  if (!state.running || document.pointerLockElement !== document.body) { firing = false; return; }
+
+  autoTimer -= dt;
+  if (autoTimer <= 0) {
+    autoTimer += getFireInterval();
+    if (autoTimer < 0) autoTimer = getFireInterval();
+    fire(shootCamera);
+  }
+}
+
+export function stopFiring() {
+  firing = false;
 }
 
 // 开火：枪声 + 射线 + 闪光 + 命中处理
@@ -160,6 +190,9 @@ const FLASH_BASE = { outer: 0.20, mid: 0.13, inner: 0.07 };
 
 function triggerMuzzleFlash() {
   if (!muzzleFlash) return;
+  // 闪光跟着当前武器的枪口走
+  const m = getMuzzle();
+  muzzleFlash.group.position.set(m[0], m[1], m[2]);
   muzzleFlash.group.visible = true;
   muzzleFlash.outer.material.opacity = 0.75;
   muzzleFlash.mid.material.opacity = 0.9;

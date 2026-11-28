@@ -6,7 +6,7 @@ import { preloadModels } from './models.js';
 import { initControls, updateControls } from './controls.js';
 import { attachWeapon, updateWeapon } from './gun.js';
 import { updateBalloons } from './balloon.js';
-import { initShooting, updateEffects } from './shooting.js';
+import { initShooting, updateEffects, updateAutoFire } from './shooting.js';
 import { initDustParticles, updateDustParticles } from './particles.js';
 import { initGame, updateGame } from './game.js';
 
@@ -60,6 +60,7 @@ function animate() {
   const elapsed = state.clock.elapsedTime;
   updateControls(dt);
   updateWeapon(dt, elapsed);
+  updateAutoFire(dt);
   updateBalloons(elapsed);
   updateDustParticles(dt);
   updateEffects(dt);

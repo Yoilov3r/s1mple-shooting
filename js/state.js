@@ -9,6 +9,7 @@ export const state = {
   lastHitTime: 0,      // 最近一次命中气球的时间戳
   mode: null,          // 'training' | 'challenge' | 'real'
   realMode: false,     // 真实模式：启用真实后坐力与抬枪
+  weapon: 'pistol',    // 'pistol' | 'ak47'
   selectedScene: 'training', // 'training' | 'dusk' | 'neon'
   challengeTimeLeft: 60, // 挑战模式剩余时间
 };

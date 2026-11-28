@@ -3,6 +3,7 @@ import { state, leaderboard } from './state.js';
 import { SCENES, activateTheme } from './scene.js';
 import { initBalloons, clearBalloons } from './balloon.js';
 import { requestLock, resetCamera } from './controls.js';
+import { setWeapon } from './gun.js';
 
 let overlayEl, titleEl, subEl, btnEl, scoreEl, timerEl, modeEl, hudEl;
 let lobbyEl, lbBestEl, lbRecentEl;
@@ -31,11 +32,18 @@ export function initGame() {
   });
 
   // 场景选择器（大厅内即时预览主题）
-  sceneBtns = Array.from(document.querySelectorAll('.scene-btn'));
+  sceneBtns = Array.from(document.querySelectorAll('.scene-btn[data-scene]'));
   for (const btn of sceneBtns) {
     btn.addEventListener('click', () => selectScene(btn.dataset.scene));
   }
   refreshSceneButtons();
+
+  // 武器选择器（大厅内即时切换手中枪械）
+  const weaponBtns = Array.from(document.querySelectorAll('.scene-btn[data-weapon]'));
+  for (const btn of weaponBtns) {
+    btn.addEventListener('click', () => selectWeapon(btn.dataset.weapon, weaponBtns));
+  }
+  refreshWeaponButtons(weaponBtns);
 
   // 暂停/结束 按钮
   btnEl.addEventListener('click', onButtonClick);
@@ -65,6 +73,21 @@ function selectScene(key) {
 function refreshSceneButtons() {
   for (const btn of sceneBtns) {
     btn.classList.toggle('is-active', btn.dataset.scene === state.selectedScene);
+  }
+}
+
+// --- 武器选择 ---
+
+async function selectWeapon(key, btns) {
+  if (state.weapon === key) return;
+  state.weapon = key;
+  refreshWeaponButtons(btns);
+  await setWeapon(key, state.camera, state.renderer);
+}
+
+function refreshWeaponButtons(btns) {
+  for (const btn of btns) {
+    btn.classList.toggle('is-active', btn.dataset.weapon === state.weapon);
   }
 }
 
