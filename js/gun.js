@@ -215,14 +215,8 @@ function addCyl(parent, mat, rTop, rBot, len, x, y, z, rx = Math.PI / 2, ry = 0,
 // 结构：手背板 + 四根真正绕握把弯曲的手指 + 拇指 + 掌根 + 小臂
 // 注意：全部尺寸都用米，调用方需把模型归一化产生的缩放除掉
 
-const GLOVE_COLOR = 0x3d434c;
+const SKIN_COLOR = 0xb37c5e;
 const SLEEVE_COLOR = 0x2b3037;
-
-function armMaterial() {
-  return new THREE.MeshStandardMaterial({
-    color: SLEEVE_COLOR, roughness: 0.94, metalness: 0.0, side: THREE.DoubleSide,
-  });
-}
 
 // 手指：沿椭圆绕握把包一圈（3 个指节用平滑曲线近似）
 function buildFinger(mat, y, rx, rz, tubeR, from, to) {
@@ -259,31 +253,55 @@ function buildFinger(mat, y, rx, rz, tubeR, from, to) {
   return group;
 }
 
-function buildArm(start, dir, len, r1 = 0.040, r2 = 0.026) {
+function buildArm(start, dir, len, r1 = 0.042, r2 = 0.028) {
   const g = new THREE.Group();
-  const mat = armMaterial();
+  const skin = skinMaterial();
+  const cloth = new THREE.MeshStandardMaterial({
+    color: SLEEVE_COLOR, roughness: 0.95, metalness: 0.0, side: THREE.DoubleSide,
+  });
   const d = dir.clone().normalize();
 
-  const forearm = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, len, 14), mat);
+  // 小臂：裸露皮肤，靠近肘部一侧套深色袖子
+  const forearm = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, len, 16), skin);
   forearm.position.copy(start).addScaledVector(d, len * 0.5);
   forearm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
   g.add(forearm);
 
-  // 袖口：略粗一圈，交代衣服层次
-  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(r2 * 1.22, r2 * 1.3, 0.032, 14), mat);
-  cuff.position.copy(start).addScaledVector(d, 0.020);
+  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(r1 * 1.07, r1 * 1.13, len * 0.55, 16), cloth);
+  cuff.position.copy(start).addScaledVector(d, len * 0.72);
   cuff.quaternion.copy(forearm.quaternion);
   g.add(cuff);
 
   return g;
 }
 
+function skinMaterial() {
+  return new THREE.MeshStandardMaterial({
+    color: SKIN_COLOR, roughness: 0.62, metalness: 0.0, side: THREE.DoubleSide,
+  });
+}
+
+// 按给定路径生成一根手指（用于扣扳机的食指）
+function fingerFromPoints(mat, pts, r) {
+  const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], p[1], p[2])));
+  const group = new THREE.Group();
+  group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 16, r, 10, false), mat));
+  for (const [t, s] of [[0, 1.06], [0.5, 1.0], [1, 0.9]]) {
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(r * s, 10, 8), mat);
+    ball.position.copy(curve.getPoint(t));
+    group.add(ball);
+  }
+  return group;
+}
+
 /**
- * 一只戴手套的手
+ * 一只握枪的手（CS:GO 风格：裸露皮肤、食指扣扳机、指节分明）
  * @param {object} o
- *   mirror  1 右手 / -1 左手
+ *   mirror  1 手背朝镜头 / -1 手指朝镜头
  *   scale   整体缩放（1 = 真实尺寸，单位米）
  *   gx/gz   被握住的握把半宽 / 半深
+ *   trigger 是否让食指扣在扳机上
+ *   reach   食指伸向扳机的长度
  *   arm     null 或 { dir:[x,y,z], len }
  *   thumb   是否加拇指
  */
@@ -292,68 +310,76 @@ function buildHand(o = {}) {
   const scale = o.scale ?? 1;
   const gx = o.gx ?? 0.016;
   const gz = o.gz ?? 0.028;
+  const trigger = o.trigger === true;
+  const reach = o.reach ?? 0.050;
 
   const root = new THREE.Group();
   const hand = new THREE.Group();
   hand.scale.set(mirror * scale, scale, scale);
   root.add(hand);
 
-  const glove = new THREE.MeshStandardMaterial({
-    color: GLOVE_COLOR, roughness: 0.86, metalness: 0.0, side: THREE.DoubleSide,
-  });
+  const skin = skinMaterial();
 
-  // 手背：覆盖握把后方，把前方让给四指，避免整只手变成一块平板
+  // 手背
   const backX = gx + 0.007;
-  const back = new THREE.Mesh(roundedBoxGeo(0.024, 0.074, 0.032, 0.012), glove);
-  back.position.set(backX, 0.000, -0.016);
+  const back = new THREE.Mesh(roundedBoxGeo(0.026, 0.076, 0.036, 0.013), skin);
+  back.position.set(backX, 0.001, -0.014);
   hand.add(back);
 
-  // 腕部斜面，把手背接向小臂
-  const wristTop = new THREE.Mesh(roundedBoxGeo(0.024, 0.032, 0.042, 0.012), glove);
-  wristTop.position.set(backX - 0.004, -0.048, -0.014);
-  hand.add(wristTop);
+  // 手腕
+  const wrist = new THREE.Mesh(roundedBoxGeo(0.028, 0.050, 0.040, 0.014), skin);
+  wrist.position.set(backX - 0.004, -0.056, -0.016);
+  hand.add(wrist);
 
-  // 四指：贴着握把前方绕到另一侧，间距小于指径，让它们连成一团而不是四根香肠
+  // 手指：贴着握把前方绕到另一侧
   const ys = [0.028, 0.0095, -0.009, -0.0275];
-  const rs = [0.0096, 0.0102, 0.0098, 0.0088];
-  const ends = [2.72, 2.94, 2.88, 2.66];     // 各指内收角度略有差别
-  for (let i = 0; i < 4; i++) {
+  const rs = [0.0098, 0.0104, 0.0099, 0.0089];
+  const ends = [2.74, 2.96, 2.90, 2.68];
+  for (let i = trigger ? 1 : 0; i < 4; i++) {
     const tr = rs[i];
-    hand.add(buildFinger(
-      glove, ys[i], gx + tr * 0.62, gz + tr * 0.60, tr, 0.34, ends[i]
-    ));
+    hand.add(buildFinger(skin, ys[i], gx + tr * 0.60, gz + tr * 0.58, tr, 0.34, ends[i]));
   }
 
-  // 指关节：压在手背与前指的交界处
+  // 食指扣扳机
+  if (trigger) {
+    hand.add(fingerFromPoints(skin, [
+      [gx + 0.010, 0.028, 0.004],
+      [gx + 0.002, 0.032, 0.024],
+      [0.004, 0.032, reach * 0.80],
+      [-0.003, 0.027, reach],
+    ], 0.0094));
+  }
+
+  // 指关节
   for (let i = 0; i < 4; i++) {
-    const knuckle = new THREE.Mesh(new THREE.SphereGeometry(rs[i] * 1.12, 12, 10), glove);
-    knuckle.position.set(backX + 0.004, ys[i] + 0.002, 0.002);
+    const knuckle = new THREE.Mesh(new THREE.SphereGeometry(rs[i] * 1.1, 12, 10), skin);
+    knuckle.position.set(backX + 0.004, ys[i] + 0.002, 0.000);
     knuckle.scale.set(0.85, 1.0, 1.0);
     hand.add(knuckle);
   }
 
-  // 拇指：贴着握把近侧、沿着枪身方向压过去
+  // 拇指
   if (o.thumb !== false) {
-    const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.0092, 0.026, 4, 10), glove);
-    thumb.position.set(backX - 0.005, 0.026, 0.022);
-    thumb.rotation.set(1.45, 0, -0.16);
+    const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.0098, 0.030, 4, 12), skin);
+    thumb.position.set(backX - 0.006, 0.026, 0.020);
+    thumb.rotation.set(1.44, 0, -0.18);
     hand.add(thumb);
 
-    const thumbTip = new THREE.Mesh(new THREE.SphereGeometry(0.0096, 10, 8), glove);
-    thumbTip.position.set(backX - 0.006, 0.032, 0.037);
-    hand.add(thumbTip);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.0100, 12, 10), skin);
+    tip.position.set(backX - 0.007, 0.033, 0.036);
+    hand.add(tip);
   }
 
-  // 掌根：握把后方的一块肉，交代手掌厚度
-  const heel = new THREE.Mesh(roundedBoxGeo(0.030, 0.040, 0.042, 0.014), glove);
-  heel.position.set(backX - 0.002, -0.050, -0.008);
+  // 掌根
+  const heel = new THREE.Mesh(roundedBoxGeo(0.032, 0.042, 0.042, 0.015), skin);
+  heel.position.set(backX - 0.002, -0.048, -0.008);
   hand.add(heel);
 
   // 小臂
   if (o.arm) {
-    const start = new THREE.Vector3(0.002, -0.062, -0.026);
+    const start = new THREE.Vector3(0.002, -0.064, -0.026);
     const dir = new THREE.Vector3(...(o.arm.dir || [-0.30, -0.92, -0.34]));
-    hand.add(buildArm(start, dir, o.arm.len ?? 0.24));
+    hand.add(buildArm(start, dir, o.arm.len ?? 0.26));
   }
 
   return root;
@@ -378,9 +404,10 @@ async function buildPistol(renderer) {
   // 归一化后模型自带缩放，手部要除掉它，保证尺寸是真实米制
   const inv = 1 / (model.scale.x || 1);
 
-  // 右手（主手）：握住握把
+  // 右手（持枪手）：食指扣扳机
   const right = buildHand({
-    mirror: 1, scale: inv * 1.04, gx: 0.016, gz: 0.028, thumb: true,
+    mirror: 1, scale: inv * 1.04, gx: 0.016, gz: 0.028,
+    trigger: true, reach: 0.046, thumb: true,
     arm: { dir: [-0.34, -0.90, -0.30], len: 0.26 },
   });
   right.name = 'rightHand';
@@ -388,7 +415,15 @@ async function buildPistol(renderer) {
   right.rotation.set(0.06, 0.12, -0.06);
   model.add(right);
 
-  // 单手握持（M1911 单手更干净，也避免两只手叠在一起糊成一团）
+  // 左手（支撑手）：托在持枪手下方，只露出下缘，避免糊成一团
+  const left = buildHand({
+    mirror: -1, scale: inv * 0.90, gx: 0.018, gz: 0.030, thumb: false,
+  });
+  left.name = 'leftHand';
+  left.position.set(0.002, -0.014, -0.030);
+  left.rotation.set(0.22, 0, 0.10);
+  model.add(left);
+
   return { model, bolt };
 }
 
@@ -518,8 +553,10 @@ function attachAkHands(model) {
   const hs = inv * 0.74;
 
   // 右手：握把（握把前倾 0.30rad，手随之倾斜）
+  // 右手：握把（握把前倾 0.30rad，手随之倾斜），食指扣扳机
   const right = buildHand({
-    mirror: 1, scale: hs, gx: 0.015, gz: 0.022, thumb: true,
+    mirror: 1, scale: hs, gx: 0.015, gz: 0.022,
+    trigger: true, reach: 0.062, thumb: true,
     arm: { dir: [-0.34, -0.90, -0.30], len: 0.26 },
   });
   right.name = 'rightHand';
